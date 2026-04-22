@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Roche - C&aacute;lculo tiempos (Cases vs Bookings)</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #ecf3fb;
+    --card: #ffffff;
+    --accent: #0ea5e9;
+    --accent-strong: #0284c7;
+    --text: #0f172a;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Poppins', 'Segoe UI', sans-serif;
+    background: radial-gradient(circle at 20% 20%, rgba(14,165,233,0.12), transparent 40%), radial-gradient(circle at 80% 0%, rgba(2,132,199,0.12), transparent 35%), var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 32px;
+  }
+  .app {
+    width: 100%;
+    max-width: 1100px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+  }
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 28px;
+    letter-spacing: -0.5px;
+  }
+  header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+    margin-top: 22px;
+  }
+  .field {
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    background: #f8fafc;
+  }
+  .field label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .field input[type="file"] {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--muted);
+  }
+  .field input[type="file"]::file-selector-button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-right: 12px;
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.2s ease;
+  }
+  .field input[type="file"]::file-selector-button:hover {
+    background: var(--accent-strong);
+    box-shadow: 0 8px 18px rgba(14, 165, 233, 0.3);
+  }
+  button {
+    margin-top: 18px;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    max-width: 220px;
+    box-shadow: 0 10px 20px rgba(14, 165, 233, 0.25);
+    transition: transform 0.1s ease, box-shadow 0.2s ease;
+  }
+  button:hover { transform: translateY(-1px); }
+  button:active { transform: translateY(0); box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3); }
+  .info {
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(14, 165, 233, 0.08);
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+  .table-wrap {
+    margin-top: 18px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+  }
+  th, td {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+    text-align: left;
+  }
+  th {
+    background: #f1f5f9;
+    font-weight: 600;
+    color: #0b213f;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  @media (max-width: 720px) {
+    body { padding: 20px; }
+    header h1 { font-size: 24px; }
+    button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="card">
+    <header>
+      <h1>Calculadora Roche &ndash; Tiempo de Resoluci&oacute;n</h1>
+      <p>Sube los reportes de Cases y Bookings para obtener el tiempo de resoluci&oacute;n por caso.</p>
+    </header>
+
+    <div class="grid">
+      <div class="field">
+        <label>1) CASES ROCHE RESOLVED</label>
+        <input type="file" id="casesFile" accept=".xlsx" />
+      </div>
+      <div class="field">
+        <label>2) ROCHE BOOKINGS COMPLETED</label>
+        <input type="file" id="bookingsFile" accept=".xlsx" />
+      </div>
+    </div>
+
+    <button onclick="procesar()">Calcular tiempos</button>
+
+    <div class="info">El c&aacute;lculo usar&aacute; la primera hoja de cada Excel. Si alg&uacute;n registro no tiene fechas v&aacute;lidas se descartar&aacute; autom&aacute;ticamente.</div>
+    <div class="stats" id="info">Esperando archivos...</div>
+
+    <div class="table-wrap" id="resultado"></div>
+  </div>
+</div>
+
+<script>
+let casesData = null;
+let bookingsData = null;
+
+document.getElementById("casesFile").addEventListener("change", e => readFile(e, "cases"));
+document.getElementById("bookingsFile").addEventListener("change", e => readFile(e, "bookings"));
+
+function readFile(event, type) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const wb = XLSX.read(e.target.result, { type: "binary", cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const data = XLSX.utils.sheet_to_json(ws, { raw: false, defval: "" });
+    if (type === "cases") casesData = data;
+    else bookingsData = data;
+  };
+  reader.readAsBinaryString(event.target.files[0]);
+}
+
+function toDate(val) {
+  if (!val && val !== 0) return null;
+  if (val instanceof Date && !isNaN(val)) return val;
+
+  if (typeof val === "number") {
+    const d = XLSX.SSF.parse_date_code(val);
+    return d ? new Date(d.y, d.m - 1, d.d, d.H, d.M, Math.floor(d.S || 0)) : null;
+  }
+
+  if (typeof val === "string") {
+    const s = val.trim();
+    if (!s) return null;
+    const d1 = new Date(s);
+    if (!isNaN(d1)) return d1;
+
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s+(\d{1,2}):(\d{2}))?/);
+    if (m) {
+      let y = parseInt(m[3], 10);
+      if (y < 100) y += 2000;
+      return new Date(y, parseInt(m[2],10)-1, parseInt(m[1],10),
+                      parseInt(m[4]||0), parseInt(m[5]||0), 0);
+    }
+  }
+  return null;
+}
+
+function procesar() {
+  if (!casesData || !bookingsData) {
+    alert("Sube los dos Excel primero.");
+    return;
+  }
+
+  const casesByTitle = new Map();
+  casesData.forEach(c => {
+    const t = String(c["Case Title"] || "").trim();
+    if (!t) return;
+    if (!casesByTitle.has(t)) casesByTitle.set(t, []);
+    casesByTitle.get(t).push(c);
+  });
+
+  let rows = [];
+  let descartes = 0;
+
+  bookingsData.forEach(b => {
+    const text = String(b["Case (Work Order) (Work Order)"] || "");
+    casesByTitle.forEach((list, title) => {
+      if (!text.includes(title)) return;
+
+      list.forEach(c => {
+        const start = toDate(c["Created On"]);
+        const end = toDate(b["End Time"]);
+        if (!start || !end || end < start) { descartes++; return; }
+
+        let serial = "";
+        const asset = String(c["Customer Asset"] || "");
+        if (asset.includes(" - ")) serial = asset.split(" - ").pop();
+
+        const diffMin = Math.round((end - start) / 60000);
+        const days = Math.floor(diffMin / 1440);
+        const hours = Math.floor((diffMin % 1440) / 60);
+        const minutes = diffMin % 60;
+
+        rows.push(`
+          <tr>
+            <td>${start.toISOString().split("T")[0]}</td>
+            <td>${c["Customer"] || ""}</td>
+            <td>${title}</td>
+            <td>${serial}</td>
+            <td>${days} dias, ${hours} horas y ${minutes} minutos</td>
+          </tr>
+        `);
+      });
+    });
+  });
+
+  document.getElementById("resultado").innerHTML = `
+    <table>
+      <tr>
+        <th>D&iacute;a de apertura</th>
+        <th>Hospital</th>
+        <th>T&iacute;tulo del caso</th>
+        <th>SN (n&uacute;mero de serie)</th>
+        <th>Tiempo de resoluci&oacute;n</th>
+      </tr>
+      ${rows.join("")}
+    </table>
+  `;
+
+  document.getElementById("info").innerText =
+    "Casos calculados: " + rows.length + " | Descartados: " + descartes;
+}
+</script>
+
+</body>
+</html>

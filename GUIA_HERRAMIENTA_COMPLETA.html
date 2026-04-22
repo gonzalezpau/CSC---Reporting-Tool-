@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guía Integral - Reporting Tool CSC</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #2c3e50; background: white; }
+        .container { max-width: 920px; margin: 0 auto; padding: 40px 20px; }
+
+        /* Portada */
+        .cover-page { page-break-after: always; text-align: center; padding: 100px 20px; background: linear-gradient(135deg, #1f8ac0 0%, #4db27a 100%); color: white; margin-bottom: 60px; }
+        .cover-page h1 { font-size: 46px; margin-bottom: 18px; font-weight: 800; letter-spacing: -0.5px; }
+        .cover-page .subtitle { font-size: 22px; margin-bottom: 34px; opacity: 0.9; }
+        .cover-page .meta { margin-top: 70px; font-size: 14px; opacity: 0.85; }
+        .cover-page .meta p { margin: 8px 0; }
+
+        /* Tabla de contenidos */
+        .toc { page-break-after: always; margin-bottom: 60px; }
+        .toc h2 { font-size: 32px; margin-bottom: 24px; color: #1f8ac0; border-bottom: 3px solid #1f8ac0; padding-bottom: 10px; }
+        .toc ul { list-style: none; }
+        .toc li { margin: 10px 0; font-size: 16px; }
+        .toc li a { color: #1f8ac0; text-decoration: none; }
+        .toc li.level2 { margin-left: 28px; font-size: 14px; color: #4b5563; }
+
+        /* Secciones */
+        section { page-break-inside: avoid; margin-bottom: 40px; }
+        h2 { font-size: 32px; color: #1f8ac0; margin-top: 36px; margin-bottom: 16px; border-bottom: 3px solid #1f8ac0; padding-bottom: 10px; }
+        h3 { font-size: 24px; color: #111827; margin-top: 24px; margin-bottom: 12px; }
+        h4 { font-size: 18px; color: #4db27a; margin-top: 16px; margin-bottom: 8px; }
+        p { margin-bottom: 14px; text-align: justify; }
+        ul, ol { margin-left: 28px; margin-bottom: 14px; }
+        li { margin-bottom: 8px; }
+
+        /* Tablas */
+        table { width: 100%; border-collapse: collapse; margin: 18px 0; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        th { background: #1f8ac0; color: white; padding: 11px; text-align: left; font-weight: 700; }
+        td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
+        tr:nth-child(even) { background: #f6f8fa; }
+
+        /* Boxes */
+        .box { margin: 18px 0; padding: 18px; border-radius: 10px; border-left: 4px solid; }
+        .box.info { background: #e3f2fd; border-color: #1f8ac0; }
+        .box.success { background: #e8f5e9; border-color: #4db27a; }
+        .box.warning { background: #fff3e0; border-color: #f97316; }
+        .box.error { background: #ffebee; border-color: #ef4444; }
+        .box strong { display: block; margin-bottom: 8px; font-size: 15px; }
+
+        /* Código */
+        code { background: #f5f5f5; padding: 2px 6px; border-radius: 3px; font-family: 'Courier New', monospace; font-size: 13px; }
+        pre { background: #1f2937; color: #e5e7eb; padding: 14px; border-radius: 8px; overflow-x: auto; margin: 14px 0; font-size: 13px; line-height: 1.45; }
+
+        /* Grid de características */
+        .feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 18px 0; }
+        .feature-card { background: #f9fafb; padding: 14px; border-radius: 10px; border: 1px solid #e5e7eb; }
+        .feature-card strong { color: #1f8ac0; display: block; margin-bottom: 6px; }
+
+        footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid #e5e7eb; text-align: center; color: #9ca3af; font-size: 12px; }
+
+        /* Imprimir */
+        @media print {
+            body { padding: 0; margin: 0; }
+            .container { padding: 20px; max-width: 100%; }
+            h2 { page-break-before: always; }
+            .box, table, pre { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- PORTADA -->
+        <div class="cover-page">
+            <h1>📊 Reporting Tool CSC</h1>
+            <div class="subtitle">Guía Integral de la Herramienta (de abajo arriba)</div>
+            <p style="font-size: 18px; margin-top: 34px;">Manual completo: carga de datos, navegación y cada vista del dashboard</p>
+            <div class="meta">
+                <p><strong>Versión:</strong> 2.0</p>
+                <p><strong>Fecha:</strong> Enero 2026</p>
+                <p><strong>Estado:</strong> Producción</p>
+            </div>
+        </div>
+
+        <!-- TABLA DE CONTENIDOS -->
+        <div class="toc">
+            <h2>Tabla de Contenidos</h2>
+            <ul>
+                <li><a href="#intro">1. Introducción</a></li>
+                <li><a href="#start">2. Antes de Empezar</a></li>
+                <li class="level2"><a href="#datos">2.1 Requisitos de Datos</a></li>
+                <li class="level2"><a href="#carga">2.2 Cargar el Excel</a></li>
+                <li><a href="#navegacion">3. Navegación y Filtros</a></li>
+                <li class="level2"><a href="#filtros">3.1 Barra de Filtros</a></li>
+                <li class="level2"><a href="#sidebar">3.2 Sidebar y Secciones</a></li>
+                <li><a href="#secciones">4. Secciones del Panel</a></li>
+                <li class="level2"><a href="#home">4.1 Inicio · Carga</a></li>
+                <li class="level2"><a href="#general">4.2 General · KPIs y Gráficos</a></li>
+                <li class="level2"><a href="#insights">4.3 Insights Avanzados</a></li>
+                <li class="level2"><a href="#heatmap">4.4 Mapa de Calor Día × Hora</a></li>
+                <li class="level2"><a href="#tabla">4.5 Tabla de Casos</a></li>
+                <li class="level2"><a href="#compare">4.6 Comparar Dos Períodos</a></li>
+                <li class="level2"><a href="#cliente">4.7 Vista Cliente</a></li>
+                <li class="level2"><a href="#prof">4.8 Vista Profesionales</a></li>
+                <li class="level2"><a href="#resolucion">4.9 Tiempo de Resolución (Roche)</a></li>
+                <li class="level2"><a href="#settings">4.10 Configuración</a></li>
+                <li><a href="#casos">5. Casos de Uso Rápidos</a></li>
+                <li><a href="#troubleshooting">6. Troubleshooting</a></li>
+                <li><a href="#tecnica">7. Información Técnica</a></li>
+            </ul>
+        </div>
+
+        <!-- 1. INTRODUCCIÓN -->
+        <section id="intro">
+            <h2>1. Introducción</h2>
+            <p>El <strong>Reporting Tool CSC</strong> es un dashboard integral para transformar datos de casos en decisiones operativas. Incluye carga de Excel, filtros dinámicos y vistas específicas (General, Cliente, Profesionales, Comparación, Tabla, Mapa de Calor y Resolución Roche).</p>
+            <div class="feature-grid">
+                <div class="feature-card"><strong>🚀 One-Click Load</strong>Carga un Excel y obtén visualizaciones al instante.</div>
+                <div class="feature-card"><strong>📈 KPIs en tiempo real</strong>Totales, promedios, picos y distribución.</div>
+                <div class="feature-card"><strong>🎯 Análisis por rol</strong>Vistas para clientes, profesionales y comparativas.</div>
+                <div class="feature-card"><strong>⚡ Picos de casos</strong>Detecta días con actividad inusual automáticamente.</div>
+            </div>
+        </section>
+
+        <!-- 2. ANTES DE EMPEZAR -->
+        <section id="start">
+            <h2>2. Antes de Empezar</h2>
+            <h3 id="datos">2.1 Requisitos de Datos (Excel)</h3>
+            <table>
+                <tr><th>Columna</th><th>Tipo</th><th>Obligatorio</th><th>Uso</th></tr>
+                <tr><td>Created On</td><td>Fecha</td><td>Sí</td><td>Base de todos los gráficos/fechas</td></tr>
+                <tr><td>Queue</td><td>Texto</td><td>Sí</td><td>SES, SPT, L1, L2 para colas</td></tr>
+                <tr><td>Equipment</td><td>Texto</td><td>No</td><td>Categorización en algunos gráficos</td></tr>
+                <tr><td>Customer</td><td>Texto</td><td>Recomendado</td><td>Top Clientes, vista Cliente</td></tr>
+                <tr><td>Owner / Created By</td><td>Texto</td><td>Recomendado</td><td>Vista Profesionales</td></tr>
+            </table>
+            <div class="box warning">
+                <strong>Formato recomendado</strong>
+                Usa fechas nativas de Excel (no texto) y valores de Queue coherentes (SES/SPT/L1/L2).
+            </div>
+
+            <h3 id="carga">2.2 Cargar el Excel</h3>
+            <ol>
+                <li>Abre <code>Panel Oficial Csc.html</code> en Chrome o Edge.</li>
+                <li>En la vista <strong>Inicio</strong> pulsa <code>📁 Cargar Excel</code> y selecciona tu .xlsx.</li>
+                <li>Espera 1–2 s hasta ver los KPIs poblados en <strong>General</strong>.</li>
+                <li>Si quieres reiniciar, pulsa <code>Limpiar</code> en la barra de filtros.</li>
+            </ol>
+            <div class="box success">
+                <strong>Verificación rápida</strong>
+                Revisa que el KPI "Total Casos CSC" se cargue; si queda en "-", el archivo no contenía registros válidos.
+            </div>
+        </section>
+
+        <!-- 3. NAVEGACIÓN Y FILTROS -->
+        <section id="navegacion">
+            <h2>3. Navegación y Filtros</h2>
+            <h3 id="filtros">3.1 Barra de Filtros (parte superior)</h3>
+            <ul>
+                <li><strong>Rango de Fechas:</strong> delimita el período de análisis.</li>
+                <li><strong>Equipo:</strong> HUM / URI / OSNA / OTROS.</li>
+                <li><strong>Cola:</strong> SES / SPT / L1 / L2 / Todos.</li>
+                <li><strong>Horario:</strong> Laboral vs Fuera de horario.</li>
+                <li><strong>Botones:</strong> <code>Aplicar</code> y <code>Limpiar</code> (restablece todo).</li>
+            </ul>
+            <div class="box info">
+                <strong>Ámbito</strong>
+                Los filtros afectan a todas las vistas: General, Insights, Heatmap, Tabla, Comparar, Cliente y Profesionales.
+            </div>
+
+            <h3 id="sidebar">3.2 Sidebar y Secciones</h3>
+            <table>
+                <tr><th>Botón</th><th>Contenido principal</th></tr>
+                <tr><td>Inicio</td><td>Carga del Excel</td></tr>
+                <tr><td>General</td><td>KPIs globales y gráficos base</td></tr>
+                <tr><td>Mapa de Calor</td><td>Día × hora y top horas</td></tr>
+                <tr><td>Tabla</td><td>Tabla filtrable + export CSV/PDF</td></tr>
+                <tr><td>Comparar</td><td>Dos períodos lado a lado</td></tr>
+                <tr><td>Cliente</td><td>Zoom por cliente concreto</td></tr>
+                <tr><td>Profesionales</td><td>Ranking, heatmap y actividad</td></tr>
+                <tr><td>Resolución</td><td>Cálculo de tiempos (Roche)</td></tr>
+                <tr><td>Configuración</td><td>Tema, filas, animaciones, export</td></tr>
+            </table>
+        </section>
+
+        <!-- 4. SECCIONES DEL PANEL -->
+        <section id="secciones">
+            <h2>4. Secciones del Panel</h2>
+
+            <h3 id="home">4.1 Inicio · Carga</h3>
+            <ul>
+                <li>Botón grande <strong>📁 Cargar Excel</strong> (drag & drop o seleccionar).</li>
+                <li>Formato permitido: <code>.xlsx</code>.</li>
+                <li>Tras cargar, los datos se distribuyen al resto de vistas.</li>
+            </ul>
+
+            <h3 id="general">4.2 General · KPIs y Gráficos</h3>
+            <h4>KPIs rápidos</h4>
+            <ul>
+                <li>Total Casos CSC</li>
+                <li>Nº aprox. de llamadas</li>
+                <li>Fuera de horario</li>
+                <li>Media diaria</li>
+                <li>Día con más casos</li>
+                <li>Cliente con más casos</li>
+            </ul>
+            <h4>Gráficos</h4>
+            <ul>
+                <li>Casos Diarios</li>
+                <li>Grupos de Equipos</li>
+                <li>Tarjetas SES/SPT (porcentaje y totales)</li>
+                <li>Distribución de Colas (SES/SPT/L1/L2)</li>
+                <li>Horas Pico</li>
+                <li>Casos por Día de Semana</li>
+            </ul>
+            <div class="box success">
+                <strong>Tip</strong>
+                Cada gráfico tiene botón ⤢ para verlo en grande y hacer captura/export.
+            </div>
+
+            <h3 id="insights">4.3 Insights Avanzados (dentro de General)</h3>
+            <ul>
+                <li><strong>KPI Clientes Únicos:</strong> número de clientes distintos en el filtro.</li>
+                <li><strong>KPI Días con Datos:</strong> días únicos en el período filtrado.</li>
+                <li><strong>Top Clientes por Volumen:</strong> ranking de 5 clientes con más casos.</li>
+                <li><strong>⚡ Picos de Casos Detectados:</strong> identifica días con actividad fuera de lo normal.</li>
+                <li><strong>Distribución por Cola (Insights):</strong> barras SES/SPT/L1/L2 sobre datos filtrados.</li>
+            </ul>
+            <div class="box warning">
+                <strong>Cómo se detectan los picos</strong>
+                Se calcula la media diaria y la desviación estándar; un pico se marca si |día - media| > 1.5σ.
+            </div>
+
+            <h3 id="heatmap">4.4 Mapa de Calor Día × Hora</h3>
+            <ul>
+                <li>Matriz con días de la semana vs horas.</li>
+                <li>Tooltip flotante con detalle de casos por celda.</li>
+                <li>Tarjetas "Top horas" con los intervalos más activos.</li>
+            </ul>
+
+            <h3 id="tabla">4.5 Tabla de Casos</h3>
+            <ul>
+                <li>Buscador rápido.</li>
+                <li>Exportar <strong>CSV</strong> o <strong>PDF</strong> en un clic.</li>
+                <li>Paginación según filas por página (configurable en ⚙️ Configuración).</li>
+            </ul>
+
+            <h3 id="compare">4.6 Comparar Dos Períodos</h3>
+            <ul>
+                <li>Define fechas Desde/Hasta para A y B.</li>
+                <li>KPIs: Total A/B, Δ Total, SES A/B, Δ SES.</li>
+                <li>Gráfico de líneas "Comparación Diaria".</li>
+                <li>Botón <code>Comparar</code> recalcula con filtros actuales.</li>
+            </ul>
+
+            <h3 id="cliente">4.7 Vista Cliente</h3>
+            <ul>
+                <li>Búsqueda por nombre + selector de cliente.</li>
+                <li>KPIs del cliente (se generan al aplicar).</li>
+                <li>Gráfico de Casos Diarios del cliente.</li>
+                <li>Mapa de Calor del cliente (distribución por día × hora).</li>
+                <li>Bloque dinámico de equipos usados por ese cliente.</li>
+            </ul>
+
+            <h3 id="prof">4.8 Vista Profesionales</h3>
+            <p>Incluye tres modos conmutables:</p>
+            <ul>
+                <li><strong>Datos Generales:</strong> Top 3 creadores vs owners, listas laterales y KPIs dinámicos.</li>
+                <li><strong>Mapa de Calor:</strong> Profesionales vs categorías de equipo.</li>
+                <li><strong>Actividad Temporal:</strong> Tendencia mensual (Creados / Owner / Ambos) con selector de tipo.</li>
+            </ul>
+            <div class="box info">
+                <strong>Export</strong>
+                Botón <code>Exportar CSV</code> para llevarte los datos filtrados de profesionales.
+            </div>
+
+            <h3 id="resolucion">4.9 Tiempo de Resolución (Roche Reporting)</h3>
+            <ul>
+                <li>Sube dos ficheros: <code>CASES ROCHE RESOLVED</code> y <code>ROCHE BOOKINGS COMPLETED</code>.</li>
+                <li>Pulsa <code>⚡ Calcular tiempos</code> para generar listado combinado.</li>
+                <li>Resultados se muestran en la tabla de la sección.</li>
+            </ul>
+
+            <h3 id="settings">4.10 Configuración</h3>
+            <ul>
+                <li><strong>Tema y Apariencia:</strong> Modo oscuro y contraste.</li>
+                <li><strong>Tabla:</strong> filas por página, auto-refresh, formato de fecha.</li>
+                <li><strong>Gráficos:</strong> animaciones, leyendas, calidad.</li>
+                <li><strong>Filtros y Datos:</strong> guardar filtros, notificaciones, separador de miles.</li>
+                <li><strong>Acciones:</strong> Restablecer filtros, exportar/importar configuración.</li>
+                <li><strong>Sistema:</strong> versión, caché, registros cargados.</li>
+                <li><strong>Tema de Color Primario:</strong> paleta de 8 colores.</li>
+            </ul>
+        </section>
+
+        <!-- 5. CASOS DE USO -->
+        <section id="casos">
+            <h2>5. Casos de Uso Rápidos</h2>
+            <h4>Control diario</h4>
+            <ol><li>Filtra por día actual.</li><li>Revisa KPIs y "Casos Diarios" en General.</li><li>Consulta picos en Insights.</li></ol>
+            <h4>Detectar picos operativos</h4>
+            <ol><li>Abre Insights en General.</li><li>Mira "⚡ Picos de Casos Detectados".</li><li>Correlaciona con "Horas Pico" y "Mapa de Calor".</li></ol>
+            <h4>Cliente VIP</h4>
+            <ol><li>Ve a Cliente, busca nombre.</li><li>Observa KPI y gráfico diario.</li><li>Confirma peso en "Top Clientes" de Insights.</li></ol>
+            <h4>Planificación de recursos</h4>
+            <ol><li>Consulta "Distribución de Colas" y SES/SPT cards.</li><li>En Profesionales → Actividad Temporal selecciona "Ambos".</li><li>Ajusta asignaciones según tendencia.</li></ol>
+            <h4>Comparativa de períodos</h4>
+            <ol><li>En Comparar, define rangos A y B.</li><li>Pulsa Comparar.</li><li>Usa Δ Total y Δ SES para reportar.</li></ol>
+        </section>
+
+        <!-- 6. TROUBLESHOOTING -->
+        <section id="troubleshooting">
+            <h2>6. Troubleshooting</h2>
+            <h4>“Sin datos disponibles”</h4>
+            <ul><li>Amplía el rango de fechas.</li><li>Quita filtros de Equipo/Cola.</li><li>Revisa que el Excel tenga registros válidos.</li></ul>
+            <h4>Gráficos en blanco</h4>
+            <ul><li>Recarga la página (F5 o Ctrl+Shift+R).</li><li>Comprueba la consola (F12) por errores.</li><li>Prueba otro navegador.</li></ul>
+            <h4>Tabla no exporta</h4>
+            <ul><li>Verifica permisos de descarga del navegador.</li><li>Comprueba que haya datos filtrados.</li></ul>
+            <h4>Insights sin picos</h4>
+            <ul><li>Actividad muy estable → es normal.</li><li>Reduce el período para ver variaciones locales.</li></ul>
+        </section>
+
+        <!-- 7. INFORMACIÓN TÉCNICA -->
+        <section id="tecnica">
+            <h2>7. Información Técnica</h2>
+            <h4>Compatibilidad</h4>
+            <table>
+                <tr><th>Navegador</th><th>Estado</th><th>Versión mínima</th></tr>
+                <tr><td>Chrome</td><td>✅</td><td>90+</td></tr>
+                <tr><td>Edge</td><td>✅</td><td>90+</td></tr>
+                <tr><td>Firefox</td><td>✅</td><td>88+</td></tr>
+                <tr><td>Safari</td><td>✅</td><td>14+</td></tr>
+                <tr><td>Internet Explorer</td><td>❌</td><td>-</td></tr>
+            </table>
+
+            <h4>Fórmula de detección de picos</h4>
+            <pre>
+Media (μ) = Σ casos diarios / n
+Desviación estándar (σ) = √(Σ(día - μ)² / n)
+Threshold = μ ± 1.5σ
+Si |día - μ| > 1.5σ → Pico detectado
+            </pre>
+
+            <h4>Notas de rendimiento</h4>
+            <ul>
+                <li>Gráficos con Chart.js; destruir/crear para evitar memory leaks.</li>
+                <li>Algoritmos O(n) sobre dataset filtrado.</li>
+                <li>Auto-refresh opcional (Config → Tabla).</li>
+            </ul>
+        </section>
+
+        <footer>
+            <p>© 2026 Reporting Tool CSC · Guía Integral imprimible (Ctrl+P → Guardar como PDF)</p>
+        </footer>
+    </div>
+</body>
+</html>

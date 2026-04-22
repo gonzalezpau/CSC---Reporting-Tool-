@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CSC Panel Sysmex - 3CX PDFs</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:20px;color:#111}
+    h1{margin:0 0 8px}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0}
+    button{padding:10px 14px;border:1px solid #ccc;border-radius:10px;background:#fff;cursor:pointer}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    select,input{padding:8px 10px;border:1px solid #ccc;border-radius:10px}
+    .card{border:1px solid #e5e5e5;border-radius:14px;padding:12px;background:#fafafa}
+    .muted{color:#666}
+    table{border-collapse:collapse;width:100%;margin-top:12px}
+    th,td{border-bottom:1px solid #eee;padding:8px 10px;text-align:left;vertical-align:top}
+    th{position:sticky;top:0;background:#fff;z-index:1}
+    .right{text-align:right}
+    .mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#eee;margin-left:8px}
+    .warn{background:#fff7e6;border:1px solid #ffe1a3}
+    .ok{background:#eefbf0;border:1px solid #bfe8c7}
+    .small{font-size:12px}
+    .grid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media(min-width:900px){.grid{grid-template-columns:1.2fr .8fr}}
+    .progress{height:10px;background:#eee;border-radius:999px;overflow:hidden}
+    .bar{height:100%;background:#111;width:0%}
+  </style>
+</head>
+<body>
+  <h1>CSC PANEL SYSMEX · 3CX (PDF mensual)</h1>
+  <div class="muted">Carga los PDFs mensuales de 3CX. La página extrae colas y agentes, y crea una tabla "agente × cola".</div>
+
+  <div class="row">
+    <input type="file" id="fileInput" multiple accept=".pdf" />
+    <button id="btnParse" disabled>⚙️ Procesar PDFs</button>
+    <button id="btnExport" disabled>⬇️ Exportar CSV</button>
+
+    <label>Mes:
+      <select id="monthFilter">
+        <option value="__ALL__">Todos</option>
+      </select>
+    </label>
+
+    <label>Métrica:
+      <select id="metric">
+        <option value="answered">Llamadas atendidas</option>
+        <option value="total">Total llamadas</option>
+        <option value="resp_pct">Respondida %</option>
+        <option value="talk_total">Total hablando</option>
+        <option value="talk_avg">Promedio hablando</option>
+      </select>
+    </label>
+
+    <label>Buscar agente:
+      <input id="search" placeholder="Ej: Santamarta" />
+    </label>
+  </div>
+
+  <div class="grid">
+    <div class="card ok">
+      <div><b>Estado</b> <span id="status" class="pill">sin archivos</span></div>
+      <div class="small muted" id="details"></div>
+      <div style="margin-top:10px">
+        <div class="progress"><div class="bar" id="bar"></div></div>
+        <div class="small muted" id="progressText" style="margin-top:6px"></div>
+      </div>
+    </div>
+
+    <div class="card warn">
+      <b>Nota técnica</b>
+      <div class="small muted" style="margin-top:6px">
+        ✅ <b>Funciona en cualquier navegador</b> (Chrome, Edge, Firefox, Safari).
+      </div>
+      <div class="small muted" style="margin-top:6px">
+        Solo carga los archivos PDF directamente. Sin servidores, sin Python.
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <b>Resultado</b>
+    <div class="small muted">La tabla muestra (por defecto) la métrica seleccionada por cola y un total por agente.</div>
+    <div id="tableWrap"></div>
+  </div>
+
+  <!-- PDF.js -->
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/build/pdf.min.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/build/pdf.worker.min.js";
+
+    const ui = {
+      fileInput: document.getElementById('fileInput'),
+      btnParse: document.getElementById('btnParse'),
+      btnExport: document.getElementById('btnExport'),
+      status: document.getElementById('status'),
+      details: document.getElementById('details'),
+      bar: document.getElementById('bar'),
+      progressText: document.getElementById('progressText'),
+      tableWrap: document.getElementById('tableWrap'),
+      metric: document.getElementById('metric'),
+      monthFilter: document.getElementById('monthFilter'),
+      search: document.getElementById('search'),
+    };
+
+    let allRows = [];
+    let months = new Set();
+
+    function setStatus(text) {
+      ui.status.textContent = text;
+    }
+
+    function setProgress(pct, text) {
+      ui.bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+      ui.progressText.textContent = text || '';
+    }
+
+    function hhmmssToSeconds(s) {
+      const parts = String(s).trim().split(':').map(Number);
+      if (parts.some(n => Number.isNaN(n))) return null;
+      let sec = 0;
+      if (parts.length === 3) sec = parts[0]*3600 + parts[1]*60 + parts[2];
+      else if (parts.length === 2) sec = parts[0]*60 + parts[1];
+      else return null;
+      return sec;
+    }
+
+    function secondsToHMS(sec) {
+      if (sec == null) return '';
+      sec = Math.round(sec);
+      const h = Math.floor(sec/3600);
+      const m = Math.floor((sec%3600)/60);
+      const s = sec%60;
+      const pad = (n)=>String(n).padStart(2,'0');
+      return `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function parseMonthFromText(fullText, fallbackName) {
+      const m = fullText.match(/Desde:\s*(\d{2})\/(\d{2})\/(\d{4})/);
+      if (m) return `${m[3]}-${m[2]}`;
+      const f = (fallbackName||'').toLowerCase();
+      const map = {
+        enero:'01', febrero:'02', marzo:'03', abril:'04', mayo:'05', junio:'06',
+        julio:'07', agosto:'08', septiembre:'09', setiembre:'09', octubre:'10',
+        noviembre:'11', diciembre:'12'
+      };
+      for (const k of Object.keys(map)) {
+        if (f.includes(k)) {
+          const y = (f.match(/20\d{2}/)||[])[0];
+          if (y) return `${y}-${map[k]}`;
+        }
+      }
+      return 'desconocido';
+    }
+
+    function isQueueHeader(line) {
+      const bad = ['Nombre','Total de Llamadas','Llamadas Atendidas','Respondida','Devoluciones','Hablando','Reporte Cola'];
+      if (bad.some(b => line.includes(b))) return false;
+      return /^CSC\s+[A-Za-z0-9 ._-]+$/.test(line.trim());
+    }
+
+    function tryParseDataRow(line) {
+      const trimmed = line.trim();
+      if (!trimmed) return null;
+      const m = trimmed.match(/^(.+?)\s+(\d[\d.]*)\s+(\d[\d.]*)\s+(\d{1,3},\d{2})%\s+([0-9-]{1,3}|--)\s+(\d{2}:\d{2}:\d{2}|\d{1,3}:\d{2}:\d{2})\s+(\d{2}:\d{2}:\d{2}|\d{1,3}:\d{2}:\d{2})$/);
+      if (!m) return null;
+      const name = m[1].trim();
+      if (/^\d+$/.test(name)) return null;
+      const total = parseInt(String(m[2]).replace(/\./g,''),10);
+      const answered = parseInt(String(m[3]).replace(/\./g,''),10);
+      const resp_pct = parseFloat(String(m[4]).replace(',','.'));
+      const callbacks = (m[5] === '--') ? null : parseInt(m[5],10);
+      const talk_total_sec = hhmmssToSeconds(m[6]);
+      const talk_avg_sec = hhmmssToSeconds(m[7]);
+      if ([total, answered].some(n => Number.isNaN(n))) return null;
+      return { name, total, answered, resp_pct, callbacks, talk_total_sec, talk_avg_sec };
+    }
+
+    function tryParseInlineQueueTotal(line) {
+      const trimmed = line.trim();
+      const m = trimmed.match(/^(CSC\s+[A-Za-z0-9 ._-]+)\s+Total\s+(\d[\d.]*)\s+(\d[\d.]*)\s+(\d{1,3},\d{2})%\s+([0-9-]{1,3}|--)\s+(\d{2}:\d{2}:\d{2}|\d{1,3}:\d{2}:\d{2})\s+(\d{2}:\d{2}:\d{2}|\d{1,3}:\d{2}:\d{2})$/);
+      if (!m) return null;
+      const queue = m[1].trim();
+      const totalObj = tryParseDataRow(`Total ${m[2]} ${m[3]} ${m[4]}% ${m[5]} ${m[6]} ${m[7]}`);
+      if (!totalObj) return null;
+      return { queue, totalObj };
+    }
+
+    async function extractTextFromPdf(arrayBuffer) {
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const pageText = content.items.map(it => it.str).join('\n');
+        fullText += '\n' + pageText;
+      }
+      return fullText;
+    }
+
+    function parseReportTextToRows(fullText, fileName) {
+      const month = parseMonthFromText(fullText, fileName);
+      months.add(month);
+      const lines = fullText
+        .split(/\r?\n/)
+        .map(l => l.replace(/\s+/g,' ').trim())
+        .filter(l => l.length > 0);
+      let currentQueue = null;
+      const rows = [];
+      for (let i=0;i<lines.length;i++) {
+        const line = lines[i];
+        const inline = tryParseInlineQueueTotal(line);
+        if (inline) {
+          currentQueue = inline.queue;
+          continue;
+        }
+        if (isQueueHeader(line)) {
+          currentQueue = line.trim();
+          continue;
+        }
+        if (!currentQueue) continue;
+        if (line.startsWith('Total ')) continue;
+        const obj = tryParseDataRow(line);
+        if (obj) {
+          rows.push({
+            month,
+            queue: currentQueue,
+            agent: obj.name,
+            total: obj.total,
+            answered: obj.answered,
+            resp_pct: obj.resp_pct,
+            callbacks: obj.callbacks,
+            talk_total_sec: obj.talk_total_sec,
+            talk_avg_sec: obj.talk_avg_sec,
+            source_file: fileName
+          });
+        }
+      }
+      return rows;
+    }
+
+    function rebuildMonthFilter() {
+      const prev = ui.monthFilter.value;
+      const opts = ['__ALL__', ...Array.from(months).sort()];
+      ui.monthFilter.innerHTML = '';
+      for (const v of opts) {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = (v === '__ALL__') ? 'Todos' : v;
+        ui.monthFilter.appendChild(o);
+      }
+      ui.monthFilter.value = opts.includes(prev) ? prev : '__ALL__';
+    }
+
+    function aggregate(rows, metricKey) {
+      const queues = new Set();
+      const agents = new Set();
+      const matrix = new Map();
+
+      function add(agent, queue, val) {
+        if (!matrix.has(agent)) matrix.set(agent, new Map());
+        const m = matrix.get(agent);
+        m.set(queue, (m.get(queue) ?? 0) + val);
+      }
+
+      const sumW = new Map();
+      const sumResp = new Map();
+      const sumAvgTalk = new Map();
+      const key = (a,q)=>a+'||'+q;
+
+      for (const r of rows) {
+        queues.add(r.queue);
+        agents.add(r.agent);
+        if (metricKey === 'total') add(r.agent, r.queue, r.total || 0);
+        if (metricKey === 'answered') add(r.agent, r.queue, r.answered || 0);
+        if (metricKey === 'talk_total') add(r.agent, r.queue, r.talk_total_sec || 0);
+        if (metricKey === 'resp_pct') {
+          const w = r.total || 0;
+          const k = key(r.agent, r.queue);
+          sumW.set(k, (sumW.get(k) ?? 0) + w);
+          sumResp.set(k, (sumResp.get(k) ?? 0) + (r.resp_pct ?? 0) * w);
+        }
+        if (metricKey === 'talk_avg') {
+          const w = r.answered || 0;
+          const k = key(r.agent, r.queue);
+          sumW.set(k, (sumW.get(k) ?? 0) + w);
+          sumAvgTalk.set(k, (sumAvgTalk.get(k) ?? 0) + (r.talk_avg_sec ?? 0) * w);
+        }
+      }
+
+      if (metricKey === 'resp_pct') {
+        for (const a of agents) {
+          if (!matrix.has(a)) matrix.set(a, new Map());
+          for (const q of queues) {
+            const k = key(a,q);
+            const w = sumW.get(k) ?? 0;
+            const v = w > 0 ? (sumResp.get(k) ?? 0) / w : 0;
+            matrix.get(a).set(q, v);
+          }
+        }
+      }
+
+      if (metricKey === 'talk_avg') {
+        for (const a of agents) {
+          if (!matrix.has(a)) matrix.set(a, new Map());
+          for (const q of queues) {
+            const k = key(a,q);
+            const w = sumW.get(k) ?? 0;
+            const v = w > 0 ? (sumAvgTalk.get(k) ?? 0) / w : 0;
+            matrix.get(a).set(q, v);
+          }
+        }
+      }
+
+      const totals = new Map();
+      if (metricKey === 'total' || metricKey === 'answered' || metricKey === 'talk_total') {
+        for (const a of agents) {
+          let t = 0;
+          const m = matrix.get(a) || new Map();
+          for (const q of queues) t += (m.get(q) ?? 0);
+          totals.set(a, t);
+        }
+      } else if (metricKey === 'resp_pct') {
+        const sumWAgent = new Map();
+        const sumRespAgent = new Map();
+        for (const r of rows) {
+          const w = r.total || 0;
+          sumWAgent.set(r.agent, (sumWAgent.get(r.agent) ?? 0) + w);
+          sumRespAgent.set(r.agent, (sumRespAgent.get(r.agent) ?? 0) + (r.resp_pct ?? 0) * w);
+        }
+        for (const a of agents) {
+          const w = sumWAgent.get(a) ?? 0;
+          totals.set(a, w > 0 ? (sumRespAgent.get(a) ?? 0) / w : 0);
+        }
+      } else if (metricKey === 'talk_avg') {
+        const sumWAgent = new Map();
+        const sumTalkAgent = new Map();
+        for (const r of rows) {
+          const w = r.answered || 0;
+          sumWAgent.set(r.agent, (sumWAgent.get(r.agent) ?? 0) + w);
+          sumTalkAgent.set(r.agent, (sumTalkAgent.get(r.agent) ?? 0) + (r.talk_avg_sec ?? 0) * w);
+        }
+        for (const a of agents) {
+          const w = sumWAgent.get(a) ?? 0;
+          totals.set(a, w > 0 ? (sumTalkAgent.get(a) ?? 0) / w : 0);
+        }
+      }
+
+      return { queues: Array.from(queues).sort(), agents: Array.from(agents).sort(), matrix, totals };
+    }
+
+    function formatValue(metricKey, v) {
+      if (metricKey === 'resp_pct') return (v ?? 0).toFixed(2) + '%';
+      if (metricKey === 'talk_total') return secondsToHMS(v ?? 0);
+      if (metricKey === 'talk_avg') return secondsToHMS(v ?? 0);
+      return String(Math.round(v ?? 0));
+    }
+
+    function renderTable() {
+      const metricKey = ui.metric.value;
+      const monthSel = ui.monthFilter.value;
+      const q = ui.search.value.trim().toLowerCase();
+      const rows = allRows.filter(r => monthSel === '__ALL__' ? true : r.month === monthSel);
+      const { queues, agents, matrix, totals } = aggregate(rows, metricKey);
+      const filteredAgents = agents.filter(a => !q || a.toLowerCase().includes(q));
+      filteredAgents.sort((a,b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0));
+      if (queues.length === 0 || filteredAgents.length === 0) {
+        ui.tableWrap.innerHTML = '<div class="muted" style="margin-top:10px">Sin datos para el filtro seleccionado.</div>';
+        return;
+      }
+      let html = '<table><thead><tr>';
+      html += '<th>Agente</th>';
+      for (const queue of queues) html += `<th>${queue}</th>`;
+      html += `<th class="right">TOTAL</th>`;
+      html += '</tr></thead><tbody>';
+      for (const agent of filteredAgents) {
+        html += `<tr><td><b>${agent}</b></td>`;
+        const m = matrix.get(agent) || new Map();
+        for (const queue of queues) {
+          const v = m.get(queue) ?? 0;
+          html += `<td class="mono">${formatValue(metricKey, v)}</td>`;
+        }
+        html += `<td class="right mono"><b>${formatValue(metricKey, totals.get(agent) ?? 0)}</b></td>`;
+        html += '</tr>';
+      }
+      html += '</tbody></table>';
+      ui.tableWrap.innerHTML = html;
+    }
+
+    function exportCSV() {
+      const metricKey = ui.metric.value;
+      const monthSel = ui.monthFilter.value;
+      const rows = allRows.filter(r => monthSel === '__ALL__' ? true : r.month === monthSel);
+      const { queues, agents, matrix, totals } = aggregate(rows, metricKey);
+      const header = ['Agente', ...queues, 'TOTAL'];
+      const lines = [header.join(';')];
+      const agentsSorted = [...agents].sort((a,b)=>(totals.get(b)??0)-(totals.get(a)??0));
+      for (const a of agentsSorted) {
+        const m = matrix.get(a) || new Map();
+        const line = [a, ...queues.map(q=>formatValue(metricKey, m.get(q) ?? 0)), formatValue(metricKey, totals.get(a) ?? 0)];
+        lines.push(line.join(';'));
+      }
+      const blob = new Blob([lines.join('\n')], { type:'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+      a.href = url;
+      a.download = `csc_panel_${monthSel === '__ALL__' ? 'todos' : monthSel}_${metricKey}_${stamp}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    ui.fileInput.addEventListener('change', async function(e) {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      setStatus('procesando…');
+      ui.btnParse.disabled = true;
+      ui.btnExport.disabled = true;
+      allRows = [];
+      months = new Set();
+      setProgress(0, 'Iniciando…');
+
+      for (let i=0; i<files.length; i++) {
+        const file = files[i];
+        setProgress((i/files.length)*100, `Leyendo ${i+1}/${files.length}: ${file.name}`);
+        try {
+          const buf = await file.arrayBuffer();
+          const text = await extractTextFromPdf(buf);
+          const rows = parseReportTextToRows(text, file.name);
+          allRows.push(...rows);
+        } catch(err) {
+          console.error(`Error procesando ${file.name}:`, err);
+        }
+      }
+
+      rebuildMonthFilter();
+      setProgress(100, `Listo. Filas: ${allRows.length}`);
+      setStatus('listo');
+      ui.details.textContent = `PDFs: ${files.length} · Meses: ${Array.from(months).sort().join(', ') || '—'}`;
+      ui.btnParse.disabled = true;
+      ui.btnExport.disabled = allRows.length === 0;
+      renderTable();
+    });
+
+    ui.btnExport.addEventListener('click', exportCSV);
+    ui.metric.addEventListener('change', renderTable);
+    ui.monthFilter.addEventListener('change', renderTable);
+    ui.search.addEventListener('input', renderTable);
+
+    setStatus('sin archivos');
+    ui.details.textContent = 'Carga uno o varios PDFs para empezar.';
+    setProgress(0, '');
+  </script>
+
+  <hr style="margin:18px 0;border:none;border-top:1px solid #eee" />
+  <div class="small muted">
+    <b>Cómo usarlo:</b><br/>
+    1) Abre este HTML con doble click en tu navegador<br/>
+    2) Usa el campo "Seleccionar archivos" en la parte superior para cargar los PDFs de 3CX<br/>
+    3) Los PDFs se procesarán automáticamente<br/>
+    4) Usa los filtros (mes, métrica, búsqueda) y "⬇️ Exportar CSV" si lo necesitas<br/>
+    <br/>
+    ✅ <b>Sin dependencias, sin Python, sin servidor. Todo en tu navegador.</b>
+  </div>
+</body>
+</html>

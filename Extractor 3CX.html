@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Extractor 3CX - Datos de Llamadas</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f5f5f5;
+      color: #333;
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+    h1 { margin: 0 0 10px; font-size: 28px; }
+    .subtitle { color: #666; margin: 0 0 20px; font-size: 14px; }
+    
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 20px 0;
+      align-items: center;
+    }
+    button {
+      padding: 10px 16px;
+      background: #0066cc;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    button:hover { background: #0052a3; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    
+    input[type="file"] { display: none; }
+    
+    .status {
+      padding: 12px 16px;
+      background: white;
+      border-left: 4px solid #0066cc;
+      border-radius: 4px;
+      margin: 20px 0;
+    }
+    .status.success { border-left-color: #28a745; background: #f0f9f5; }
+    .status.error { border-left-color: #dc3545; background: #fff5f5; }
+    .status.warning { border-left-color: #ffc107; background: #fffbf0; }
+    
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .stat-box {
+      background: white;
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid #e5e5e5;
+    }
+    .stat-label { font-size: 12px; color: #666; text-transform: uppercase; }
+    .stat-value { font-size: 24px; font-weight: bold; color: #0066cc; margin-top: 4px; }
+    
+    .filters {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 20px 0;
+      align-items: center;
+    }
+    input[type="text"], select {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    .table-wrapper {
+      background: white;
+      border-radius: 8px;
+      border: 1px solid #e5e5e5;
+      overflow: auto;
+      margin: 20px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      background: #f9f9f9;
+      padding: 12px;
+      text-align: left;
+      border-bottom: 2px solid #ddd;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    tr:hover { background: #fafafa; }
+    .number { text-align: right; font-family: "Monaco", "Courier New", monospace; }
+    
+    .log {
+      background: #f9f9f9;
+      border: 1px solid #e5e5e5;
+      border-radius: 4px;
+      padding: 12px;
+      margin: 20px 0;
+      font-family: "Monaco", "Courier New", monospace;
+      font-size: 12px;
+      max-height: 300px;
+      overflow-y: auto;
+      color: #666;
+    }
+    .log-error { color: #dc3545; }
+    .log-success { color: #28a745; }
+    
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📊 Extractor 3CX</h1>
+    <p class="subtitle">Carga PDFs de 3CX y extrae datos de llamadas automáticamente</p>
+
+    <div class="controls">
+      <input type="file" id="fileInput" multiple accept=".pdf" />
+      <button id="btnLoad">📁 Cargar PDFs</button>
+      <button id="btnExport" disabled>⬇️ Descargar CSV</button>
+      <button id="btnClear">🗑️ Limpiar</button>
+    </div>
+
+    <div id="status" class="status hidden"></div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">PDFs Cargados</div>
+        <div class="stat-value" id="statPdfs">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Total Registros</div>
+        <div class="stat-value" id="statRecords">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Agentes</div>
+        <div class="stat-value" id="statAgents">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Colas</div>
+        <div class="stat-value" id="statQueues">0</div>
+      </div>
+    </div>
+
+    <div class="filters">
+      <input type="text" id="search" placeholder="Buscar agente..." />
+      <select id="queueFilter">
+        <option value="">Todas las colas</option>
+      </select>
+    </div>
+
+    <div class="table-wrapper">
+      <table id="dataTable">
+        <thead>
+          <tr>
+            <th>Agente</th>
+            <th>Cola</th>
+            <th class="number">Total</th>
+            <th class="number">Atendidas</th>
+            <th class="number">% Resp.</th>
+            <th class="number">Devoluciones</th>
+            <th class="number">Hablando</th>
+            <th class="number">Promedio</th>
+            <th>Archivo</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div style="margin: 20px 0;">
+      <label style="display: flex; gap: 8px; align-items: center; font-size: 14px;">
+        <input type="checkbox" id="debugMode" />
+        <span>Modo Debug (mostrar texto extraído)</span>
+      </label>
+    </div>
+
+    <div class="log" id="debugText" style="display: none; max-height: 500px; background: #f0f0f0; border: 1px solid #999;"></div>
+
+    <div class="log" id="log"></div>
+  </div>
+
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // ========== VARIABLES ==========
+    let allData = [];
+    let filteredData = [];
+
+    // ========== ELEMENTOS ==========
+    const fileInput = document.getElementById('fileInput');
+    const btnLoad = document.getElementById('btnLoad');
+    const btnExport = document.getElementById('btnExport');
+    const btnClear = document.getElementById('btnClear');
+    const statusEl = document.getElementById('status');
+    const dataTable = document.getElementById('dataTable');
+    const logEl = document.getElementById('log');
+    const searchInput = document.getElementById('search');
+    const queueFilter = document.getElementById('queueFilter');
+
+    // ========== FUNCIONES DE LOG ==========
+    function log(msg, type = 'info') {
+      const entry = document.createElement('div');
+      if (type === 'error') entry.className = 'log-error';
+      if (type === 'success') entry.className = 'log-success';
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      logEl.appendChild(entry);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function showStatus(msg, type = 'info') {
+      statusEl.textContent = msg;
+      statusEl.className = `status ${type}`;
+      statusEl.classList.remove('hidden');
+    }
+
+    // ========== EXTRACCIÓN DE TEXTO ==========
+    async function extractTextFromPDF(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const text = content.items.map(item => item.str).join('');
+        fullText += text + '\n';
+      }
+
+      return fullText;
+    }
+
+    // ========== PARSEO DE DATOS ==========
+    function parseText(fullText, fileName) {
+      const rows = [];
+      const lines = fullText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+      let currentQueue = null;
+
+      if (document.getElementById('debugMode').checked) {
+        const debugEl = document.getElementById('debugText');
+        debugEl.style.display = 'block';
+        debugEl.innerHTML = '<b>Texto extraído (primeras 100 líneas):</b><br>';
+        lines.slice(0, 100).forEach((l, i) => {
+          debugEl.innerHTML += `${i+1}: ${l}<br>`;
+        });
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+
+        // Detectar cabecera de cola (ej: "CSC HEMA ES", "CSC PT Agents", etc)
+        if (line.startsWith('CSC ') && line.length < 60) {
+          currentQueue = line;
+          log(`Detectada cola: ${currentQueue}`);
+          continue;
+        }
+
+        // Parsear línea de datos - varios patrones
+        let agentMatch = null;
+
+        // Patrón 1: "Nombre Total Atendidas %Resp Devoluciones Hablando Promedio"
+        // Ejemplo: "García, Juan 45 42 93,33% 1 02:15:30 00:03:05"
+        agentMatch = line.match(/^([A-Za-záéíóúñÁÉÍÓÚÑ\s,.\-']+?)\s{2,}(\d+)\s{2,}(\d+)\s{2,}(\d{1,3},\d{2})%\s{2,}([\d\-]+)\s{2,}(\d{1,2}:\d{2}:\d{2})\s{2,}(\d{1,2}:\d{2}:\d{2})/);
+
+        if (!agentMatch) {
+          // Patrón 2: Con espacios variables
+          agentMatch = line.match(/^([A-Za-záéíóúñÁÉÍÓÚÑ\s,.\-']+?)\s+(\d+)\s+(\d+)\s+(\d{1,3},\d{2})%\s+([\d\-]+)\s+(\d{1,2}:\d{2}:\d{2})\s+(\d{1,2}:\d{2}:\d{2})/);
+        }
+
+        if (!agentMatch) {
+          // Patrón 3: Sin validar el nombre (cualquier cosa antes de números)
+          agentMatch = line.match(/^(.+?)\s+(\d+)\s+(\d+)\s+(\d{1,3},\d{2})%\s+([\d\-]+)\s+(\d{1,2}:\d{2}:\d{2})\s+(\d{1,2}:\d{2}:\d{2})$/);
+        }
+
+        if (agentMatch && currentQueue) {
+          const agent = agentMatch[1].trim();
+          
+          // Ignorar si es una cabecera de columnas
+          if (['Nombre', 'Total', 'Agente', 'Hablando'].some(h => agent.includes(h))) {
+            continue;
+          }
+
+          const total = parseInt(agentMatch[2], 10);
+          const answered = parseInt(agentMatch[3], 10);
+          const respPct = parseFloat(agentMatch[4].replace(',', '.'));
+          const callbacks = agentMatch[5] === '-' ? 0 : parseInt(agentMatch[5], 10);
+          const talkTotal = agentMatch[6];
+          const talkAvg = agentMatch[7];
+
+          rows.push({
+            agent,
+            queue: currentQueue,
+            total,
+            answered,
+            respPct,
+            callbacks,
+            talkTotal,
+            talkAvg,
+            fileName
+          });
+
+          log(`  ✓ ${agent} (${currentQueue}): ${total} llamadas`, 'success');
+        }
+      }
+
+      return rows;
+    }
+
+    // ========== ACTUALIZAR TABLA ==========
+    function updateTable() {
+      const tbody = dataTable.querySelector('tbody');
+      tbody.innerHTML = '';
+
+      const searchVal = searchInput.value.toLowerCase();
+      const queueVal = queueFilter.value;
+
+      filteredData = allData.filter(row => {
+        const matchSearch = !searchVal || row.agent.toLowerCase().includes(searchVal);
+        const matchQueue = !queueVal || row.queue === queueVal;
+        return matchSearch && matchQueue;
+      });
+
+      filteredData.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${row.agent}</td>
+          <td>${row.queue}</td>
+          <td class="number">${row.total}</td>
+          <td class="number">${row.answered}</td>
+          <td class="number">${row.respPct.toFixed(2)}%</td>
+          <td class="number">${row.callbacks}</td>
+          <td class="number">${row.talkTotal}</td>
+          <td class="number">${row.talkAvg}</td>
+          <td><small>${row.fileName}</small></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      updateStats();
+    }
+
+    // ========== ACTUALIZAR ESTADÍSTICAS ==========
+    function updateStats() {
+      const queues = new Set(allData.map(r => r.queue));
+      const agents = new Set(allData.map(r => r.agent));
+
+      document.getElementById('statPdfs').textContent = new Set(allData.map(r => r.fileName)).size;
+      document.getElementById('statRecords').textContent = allData.length;
+      document.getElementById('statAgents').textContent = agents.size;
+      document.getElementById('statQueues').textContent = queues.size;
+
+      // Actualizar dropdown de colas
+      const currentQueue = queueFilter.value;
+      queueFilter.innerHTML = '<option value="">Todas las colas</option>';
+      Array.from(queues).sort().forEach(queue => {
+        const opt = document.createElement('option');
+        opt.value = queue;
+        opt.textContent = queue;
+        queueFilter.appendChild(opt);
+      });
+      queueFilter.value = currentQueue;
+    }
+
+    // ========== EXPORTAR CSV ==========
+    function exportCSV() {
+      const lines = [];
+      const header = ['Agente', 'Cola', 'Total', 'Atendidas', '% Resp.', 'Devoluciones', 'Hablando', 'Promedio', 'Archivo'];
+      lines.push(header.join(';'));
+
+      (filteredData.length > 0 ? filteredData : allData).forEach(row => {
+        lines.push([
+          `"${row.agent}"`,
+          row.queue,
+          row.total,
+          row.answered,
+          row.respPct.toFixed(2),
+          row.callbacks,
+          row.talkTotal,
+          row.talkAvg,
+          row.fileName
+        ].join(';'));
+      });
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `3cx_datos_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      log('CSV exportado correctamente', 'success');
+    }
+
+    // ========== EVENT LISTENERS ==========
+    btnLoad.addEventListener('click', () => fileInput.click());
+
+    document.getElementById('debugMode').addEventListener('change', (e) => {
+      document.getElementById('debugText').style.display = e.target.checked ? 'block' : 'none';
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      showStatus(`Procesando ${files.length} PDF(s)...`, 'info');
+      log(`Iniciando carga de ${files.length} archivo(s)`);
+
+      for (const file of files) {
+        try {
+          log(`Extrayendo texto de: ${file.name}`);
+          const text = await extractTextFromPDF(file);
+          log(`Parseando datos de: ${file.name}`);
+          const rows = parseText(text, file.name);
+          allData.push(...rows);
+          log(`✓ ${file.name}: ${rows.length} registros`, 'success');
+        } catch (err) {
+          log(`✗ Error en ${file.name}: ${err.message}`, 'error');
+        }
+      }
+
+      updateTable();
+      btnExport.disabled = allData.length === 0;
+      showStatus(`Cargados ${allData.length} registros de ${files.length} archivo(s)`, 'success');
+      fileInput.value = '';
+    });
+
+    searchInput.addEventListener('input', updateTable);
+    queueFilter.addEventListener('change', updateTable);
+
+    btnExport.addEventListener('click', exportCSV);
+
+    btnClear.addEventListener('click', () => {
+      allData = [];
+      filteredData = [];
+      fileInput.value = '';
+      dataTable.querySelector('tbody').innerHTML = '';
+      logEl.innerHTML = '';
+      statusEl.classList.add('hidden');
+      btnExport.disabled = true;
+      updateStats();
+      log('Datos limpiados');
+    });
+
+    // Inicial
+    updateStats();
+    log('Sistema listo. Carga PDFs para comenzar.');
+  </script>
+</body>
+</html>

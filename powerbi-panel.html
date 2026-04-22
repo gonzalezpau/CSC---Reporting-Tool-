@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sysmex Iberia - Technical Service | Power BI</title>
+  <style>
+    :root {
+      --bg-1: #0b1b2b;
+      --bg-2: #1d2f40;
+      --accent: #ffb347;
+      --card: rgba(255, 255, 255, 0.08);
+      --text: #f7f4ef;
+      --muted: #c9c3b6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Space Grotesk", "Segoe UI", sans-serif;
+      color: var(--text);
+      background: radial-gradient(1200px 600px at 10% 10%, #274c5d 0%, transparent 60%),
+        radial-gradient(900px 500px at 90% 20%, #3b2b47 0%, transparent 55%),
+        linear-gradient(135deg, var(--bg-1), var(--bg-2));
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 32px 28px 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 34px);
+      letter-spacing: 0.5px;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 700px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+      padding: 18px 28px 40px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 360px;
+      animation: rise 600ms ease-out both;
+    }
+
+    .card:nth-child(2) {
+      animation-delay: 120ms;
+    }
+
+    .card:nth-child(3) {
+      animation-delay: 240ms;
+    }
+
+    .card-header {
+      padding: 16px 18px 10px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .card-header span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .frame-wrap {
+      padding: 0 14px 16px;
+    }
+
+    iframe {
+      width: 100%;
+      height: 100%;
+      min-height: 280px;
+      border: 0;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .note {
+      margin: 8px 28px 24px;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .accent {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Technical Service - Sysmex Iberia</h1>
+    <p>Espai intern per visualitzar informes de Power BI. Substitueix les URLs dels iframes pels enllaços d"embeb del teu entorn.</p>
+  </header>
+
+  <div class="note">
+    <span class="accent">Consell:</span> A Power BI, obre l"informe, tria <strong>File &gt; Embed report &gt; Website or portal</strong> i copia l"URL a cada iframe.
+  </div>
+
+  <section class="grid">
+    <article class="card">
+      <div class="card-header">
+        <h2>Informe 1</h2>
+        <span>Disponibilitat i SLA</span>
+      </div>
+      <div class="frame-wrap">
+        <iframe
+          src="https://app.powerbi.com/view?r=REPLACE_WITH_REPORT_1"
+          title="Power BI Informe 1"
+          allowfullscreen="true">
+        </iframe>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-header">
+        <h2>Informe 2</h2>
+        <span>Volum de tickets i backlog</span>
+      </div>
+      <div class="frame-wrap">
+        <iframe
+          src="https://app.powerbi.com/view?r=REPLACE_WITH_REPORT_2"
+          title="Power BI Informe 2"
+          allowfullscreen="true">
+        </iframe>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-header">
+        <h2>Informe 3</h2>
+        <span>Qualitat i satisfaccio</span>
+      </div>
+      <div class="frame-wrap">
+        <iframe
+          src="https://app.powerbi.com/view?r=REPLACE_WITH_REPORT_3"
+          title="Power BI Informe 3"
+          allowfullscreen="true">
+        </iframe>
+      </div>
+    </article>
+  </section>
+</body>
+</html>
